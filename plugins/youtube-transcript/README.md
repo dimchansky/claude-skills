@@ -43,7 +43,7 @@ The main Claude session never reads the transcript itself. That keeps long video
 | [Claude Code](https://code.claude.com) | with plugin support | — |
 | [Spokenly](https://spokenly.app) | 2.29+, **direct-download build** (the App Store build has no local server or CLI) | `brew install --cask spokenly`, or download it from the website |
 | Parakeet TDT 0.6B v3 selected in Spokenly as the file-transcription model | — | Spokenly settings |
-| yt-dlp, ffmpeg, deno (yt-dlp's JavaScript runtime for YouTube) | yt-dlp ≤ 60 days old | `brew install yt-dlp ffmpeg deno` |
+| yt-dlp, ffmpeg, deno (yt-dlp's JavaScript runtime for YouTube) | yt-dlp ≤ 60 days old; FFmpeg 9.1+ (or 9.0.3, 8.1.4, 8.0.4, 7.1.6, 6.1.7) | `brew install yt-dlp ffmpeg deno` |
 | Python | 3.9+ (the `python3` that comes with Xcode Command Line Tools is enough) | `xcode-select --install` |
 
 After installing, check everything at once. Just ask Claude *"run the youtube-transcript doctor"*, or run it yourself:
@@ -57,7 +57,7 @@ youtube-transcript 1.0.0: environment check
   ✓ macOS 26.6.1 on arm64
   ✓ Python 3.14.8
   ✓ yt-dlp 2026.08.19
-  ✓ ffmpeg version 9.0.2
+  ✓ ffmpeg version 9.1
   ✓ deno 2.9.7 (JavaScript runtime yt-dlp needs for YouTube)
   ✓ Spokenly 2.29.1 (/Applications/Spokenly.app)
   ✓ Spokenly server is running on localhost:51089

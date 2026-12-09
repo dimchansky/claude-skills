@@ -20,6 +20,13 @@ Then read the error printed by `prepare` or `finalize`: it names the failing too
 | Playlist URL | Run `prepare` per video; list them with `yt-dlp --flat-playlist --print url "<playlist-url>"`. |
 | Live stream / premiere | It can only be transcribed after the broadcast has ended and YouTube has processed it. |
 
+## ffmpeg
+
+| Symptom | Fix |
+|---|---|
+| `ffmpeg X has known memory-corruption vulnerabilities` | The installed FFmpeg predates the 2026 decoder fixes (CVE-2026-8461 and others), and `prepare` refuses to decode downloaded media with it. Update: `brew upgrade ffmpeg`. Fixed releases: 9.1+, or 9.0.3, 8.1.4, 8.0.4, 7.1.6, 6.1.7 on older branches. Local files are not affected: they go to Spokenly without FFmpeg. |
+| `custom or git build` in `doctor` | The version can't be compared with release numbers. Only a warning; make sure the build includes the FFmpeg 9.1 fixes. |
+
 Updating tools changes the user's system, so ask before running `brew upgrade` or `brew install` yourself.
 
 ## Spokenly (transcription)

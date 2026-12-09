@@ -170,6 +170,30 @@ class YtDlpTests(unittest.TestCase):
                 yt.fetch_info("https://www.youtube.com/playlist?list=x", [])
 
 
+class FfmpegVersionTests(unittest.TestCase):
+    def test_vulnerable_releases(self):
+        for version in ("9.0.2", "8.1.3", "8.0.3", "7.1.5", "6.1.6", "5.1.11", "4.4.9", "n9.0"):
+            self.assertTrue(yt.ffmpeg_vulnerable(version), version)
+
+    def test_fixed_releases(self):
+        for version in ("9.1", "9.1.1", "10.0", "9.0.3", "8.1.4", "8.0.4", "7.1.6", "6.1.7", "9.0.3-tessus"):
+            self.assertFalse(yt.ffmpeg_vulnerable(version), version)
+
+    def test_git_build_is_unknown(self):
+        self.assertIsNone(yt.ffmpeg_vulnerable("N-123456-gabcdef0"))
+
+    def test_parses_version_line(self):
+        with mock.patch.object(yt, "tool_output", return_value="ffmpeg version 9.0.2 Copyright (c) 2000-2026"):
+            self.assertEqual(yt.ffmpeg_version(), "9.0.2")
+
+    def test_download_refuses_vulnerable_ffmpeg(self):
+        with mock.patch.object(yt, "ffmpeg_version", return_value="9.0.2"), \
+                mock.patch.object(yt, "run_ytdlp") as run, tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(yt.PipelineError, "CVE-2026-8461"):
+                yt.download_audio("https://example.com/v", Path(tmp), [])
+            run.assert_not_called()
+
+
 class PipelineTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

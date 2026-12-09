@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## youtube-transcript
 
+### [1.1.0] - 2026-12-09
+
+#### Security
+
+- `prepare` checks the FFmpeg version before yt-dlp converts downloaded audio, and refuses releases without the 2026 decoder fixes (CVE-2026-8461 in MagicYUV, CVE-2026-125267 in APAC, CVE-2026-145314 in MPEG-1/2). Fixed releases: 9.1+, or 9.0.3, 8.1.4, 8.0.4, 7.1.6, 6.1.7. A downloaded file comes from the site, so a crafted one could reach these decoders. Local files go to Spokenly without FFmpeg and are not checked.
+- `doctor` reports a vulnerable FFmpeg as a failure with the fix (`brew upgrade ffmpeg`), and a git or custom build, whose version it cannot compare, as a warning.
+
 ### [1.0.3] - 2026-10-08
 
 #### Fixed

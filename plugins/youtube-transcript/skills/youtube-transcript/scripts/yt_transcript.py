@@ -41,6 +41,10 @@ SPOKENLY_CLI = Path.home() / "Library" / "Application Support" / "Spokenly" / "s
 SPOKENLY_PORT = 51089
 MIN_SPOKENLY_VERSION = (2, 29)
 YTDLP_MAX_AGE_DAYS = 60
+# Oldest FFmpeg release of each branch with the 2026 memory-corruption fixes (CVE-2026-8461 MagicYUV,
+# CVE-2026-125267 APAC, CVE-2026-145314 MPEG-1/2). 9.1+ is fixed; any other branch is treated as vulnerable.
+FFMPEG_FIXED = {(9, 0): (9, 0, 3), (8, 1): (8, 1, 4), (8, 0): (8, 0, 4), (7, 1): (7, 1, 6), (6, 1): (6, 1, 7)}
+FFMPEG_FIRST_FIXED_BRANCH = (9, 1)
 DEFAULT_OUT_DIR = "youtube-transcripts"
 
 # NVIDIA Parakeet TDT 0.6B v3 transcribes these 25 European languages (auto-detected).
@@ -116,6 +120,44 @@ def strip_headings(text: str) -> str:
     return "\n".join(line for line in text.splitlines() if not HEADING.match(line))
 
 
+# ---------------------------------------------------------------- ffmpeg
+
+def ffmpeg_version() -> str | None:
+    """The version from `ffmpeg -version` ("9.0.2", "N-12345-g..." for git builds), None if not installed."""
+    out = tool_output(["ffmpeg", "-hide_banner", "-version"])
+    match = re.match(r"ffmpeg version (\S+)", out or "")
+    return match.group(1) if match else None
+
+
+def ffmpeg_vulnerable(version: str) -> bool | None:
+    """True if this release predates the 2026 security fixes, None if it can't tell (git or custom builds)."""
+    match = re.match(r"n?(\d+)\.(\d+)(?:\.(\d+))?", version)
+    if not match:
+        return None
+    v = tuple(int(x or 0) for x in match.groups())
+    if v[:2] >= FFMPEG_FIRST_FIXED_BRANCH:
+        return False
+    fixed = FFMPEG_FIXED.get(v[:2])
+    return fixed is None or v < fixed
+
+
+def ffmpeg_fix() -> str:
+    return "brew upgrade ffmpeg" if "homebrew" in (shutil.which("ffmpeg") or "").lower() else \
+        "install FFmpeg 9.1+ (or 9.0.3, 8.1.4, 8.0.4, 7.1.6, 6.1.7 on older branches)"
+
+
+def require_safe_ffmpeg() -> None:
+    version = ffmpeg_version()
+    if version is None:
+        raise PipelineError("ffmpeg is not installed: brew install ffmpeg")
+    if ffmpeg_vulnerable(version):
+        raise PipelineError(f"ffmpeg {version} has known memory-corruption vulnerabilities in its decoders "
+                            f"(CVE-2026-8461 and others), so it will not decode downloaded media. "
+                            f"Fix: {ffmpeg_fix()}")
+    if ffmpeg_vulnerable(version) is None:
+        log(f"ffmpeg {version} is a custom or git build; cannot check it for the 2026 security fixes")
+
+
 # ---------------------------------------------------------------- yt-dlp
 
 def run_ytdlp(args: list[str], what: str, attempts: int = 3) -> str:
@@ -152,8 +194,7 @@ def download_audio(url: str, workdir: Path, extra: list[str]) -> Path:
     if audio.exists():
         log("audio.flac already present, skipping download")
         return audio
-    if not shutil.which("ffmpeg"):
-        raise PipelineError("ffmpeg is not installed: brew install ffmpeg")
+    require_safe_ffmpeg()
     log("downloading best audio and converting it to FLAC (yt-dlp + ffmpeg)")
     started = time.time()
     template = str(workdir).replace("%", "%%") + "/audio.%(ext)s"  # output template is %-formatted
@@ -461,8 +502,16 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
             check("warn", f"yt-dlp {ytdlp} is {age} days old; YouTube breaks old versions", upgrade)
         else:
             check("ok", f"yt-dlp {ytdlp}")
-    ffmpeg = tool_output(["ffmpeg", "-hide_banner", "-version"])
-    check("ok", ffmpeg.split(" Copyright")[0]) if ffmpeg else check("fail", "ffmpeg not found", "brew install ffmpeg")
+    ffmpeg = ffmpeg_version()
+    if ffmpeg is None:
+        check("fail", "ffmpeg not found", "brew install ffmpeg")
+    elif ffmpeg_vulnerable(ffmpeg):
+        check("fail", f"ffmpeg {ffmpeg} has known decoder vulnerabilities (CVE-2026-8461 and others)", ffmpeg_fix())
+    elif ffmpeg_vulnerable(ffmpeg) is None:
+        check("warn", f"ffmpeg {ffmpeg}: custom or git build, cannot check it for the 2026 security fixes",
+              "Make sure it includes the fixes in FFmpeg 9.1")
+    else:
+        check("ok", f"ffmpeg version {ffmpeg}")
     deno = tool_output(["deno", "--version"])
     if deno:
         check("ok", f"{deno.split(' (')[0]} (JavaScript runtime yt-dlp needs for YouTube)")
